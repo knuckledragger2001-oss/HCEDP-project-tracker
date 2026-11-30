@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { useRouter } from "next/navigation";
 import {
   formatNumber,
   REAL_ESTATE_TYPE_LABELS,
@@ -338,6 +339,8 @@ export default function SitesManager({
 }) {
   const toast = useToast();
   const confirm = useConfirm();
+  // Re-runs the server page so the "likely duplicates" warning reflects edits.
+  const router = useRouter();
 
   const [communities, setCommunities] = useState(initialCommunities);
   const [providers, setProviders] = useState(initialProviders);
@@ -422,6 +425,7 @@ export default function SitesManager({
           ".",
       );
       exitMergeMode();
+      router.refresh();
     } catch (e) {
       toast.error((e as Error).message);
     } finally {
@@ -447,6 +451,7 @@ export default function SitesManager({
       setSites((cur) => [...cur, siteFromApi(json.site)]);
       setAddForm(emptyForm());
       toast.success(`Added ${json.site.name}.`);
+      router.refresh();
     } catch (e) {
       setError((e as Error).message);
       toast.error((e as Error).message);
@@ -479,6 +484,7 @@ export default function SitesManager({
       setSites((cur) => cur.map((s) => (s.id === updated.id ? updated : s)));
       setEditingId(null);
       toast.success("Site updated.");
+      router.refresh();
     } catch (e) {
       toast.error((e as Error).message);
     } finally {
@@ -502,6 +508,7 @@ export default function SitesManager({
     try {
       const res = await fetch(`/api/sites/${s.id}`, { method: "DELETE" });
       if (!res.ok) throw new Error();
+      router.refresh();
       toast.success(`Deleted ${s.name}.`, {
         action: {
           label: "Undo",
@@ -516,6 +523,7 @@ export default function SitesManager({
                 [...cur, s].sort((a, b) => a.name.localeCompare(b.name)),
               );
               toast.info("Site restored.");
+              router.refresh();
             } else {
               toast.error("Could not restore the site.");
             }

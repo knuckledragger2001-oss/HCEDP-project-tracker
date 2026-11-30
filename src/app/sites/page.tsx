@@ -1,11 +1,15 @@
 import { prisma } from "@/lib/prisma";
 import SitesManager from "@/components/SitesManager";
+import DuplicateSitesBanner from "@/components/sites/DuplicateSitesBanner";
+import { requireInternal } from "@/lib/auth/session";
+import { duplicateSummary } from "@/lib/sites/duplicates";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Sites · HCEDP Tracker" };
 
 export default async function SitesPage() {
-  const [communities, providers, sites] = await Promise.all([
+  const user = await requireInternal();
+  const [communities, providers, sites, dupes] = await Promise.all([
     prisma.community.findMany({ orderBy: { order: "asc" } }),
     prisma.utilityProvider.findMany({
       orderBy: [{ type: "asc" }, { order: "asc" }],
@@ -21,7 +25,16 @@ export default async function SitesPage() {
         _count: { select: { submissions: true } },
       },
     }),
+    duplicateSummary(user.id),
   ]);
+
+  // Changes whenever a site is added, edited, deleted or merged, so a refresh
+  // remounts the catalog with the server's current data (e.g. fields a merge
+  // filled in on the kept site).
+  const catalogVersion = `${sites.length}:${Math.max(
+    0,
+    ...sites.map((s) => s.updatedAt.getTime()),
+  )}`;
 
   return (
     <div className="space-y-4">
@@ -31,7 +44,14 @@ export default async function SitesPage() {
           Real estate sites we can submit, grouped by community.
         </p>
       </div>
+      {dupes.siteCount > 0 && !dupes.hiddenForUser && (
+        <DuplicateSitesBanner
+          siteCount={dupes.siteCount}
+          groupCount={dupes.groupCount}
+        />
+      )}
       <SitesManager
+        key={catalogVersion}
         communities={communities.map((c) => ({ id: c.id, name: c.name }))}
         providers={providers.map((p) => ({
           id: p.id,

@@ -34,6 +34,25 @@ export interface ChangelogEntry {
 // Newest entry first. Add new releases at the top.
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "2026.11.30",
+    date: "2026-11-30",
+    title: "County reports show one combined total",
+    items: [
+      {
+        tag: "improved",
+        text: "When you pick a county (and no community) on the City Activity or Quarterly Summary report, you now get one combined county total. Each project is listed once, even if we submitted sites for it in several cities in that county. This carries through to the PDF and Excel exports.",
+      },
+      {
+        tag: "new",
+        text: "County reports now show a reminder that only sites with the County field filled in are counted. If a site seems to be missing, check its County field on the Sites page.",
+      },
+      {
+        tag: "new",
+        text: "Travis County is now available in the report County filter.",
+      },
+    ],
+  },
+  {
     version: "2026.11.10",
     date: "2026-11-10",
     title: "RFI parsing works again",

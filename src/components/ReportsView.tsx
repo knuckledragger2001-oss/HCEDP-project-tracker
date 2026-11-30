@@ -22,6 +22,7 @@ const COUNTY_OPTIONS = [
   { value: "", label: "All counties" },
   { value: "HAYS", label: "Hays County" },
   { value: "CALDWELL", label: "Caldwell County" },
+  { value: "TRAVIS", label: "Travis County" },
 ];
 const SORT_OPTIONS = [
   { value: "", label: "Default (community order)" },
@@ -558,13 +559,31 @@ function FilterEcho({
     stage: string;
     electricProvider?: string;
     waterProvider?: string;
+    countyNote?: string;
   };
 }) {
   return (
-    <p className="text-xs text-muted">
-      {f.community} · {f.county} · {f.period} · NAICS {f.naics} · Stage {f.stage}
-      {f.electricProvider ? ` · Electric: ${f.electricProvider}` : ""}
-      {f.waterProvider ? ` · Water: ${f.waterProvider}` : ""}
+    <div className="space-y-2">
+      <p className="text-xs text-muted">
+        {f.community} · {f.county} · {f.period} · NAICS {f.naics} · Stage {f.stage}
+        {f.electricProvider ? ` · Electric: ${f.electricProvider}` : ""}
+        {f.waterProvider ? ` · Water: ${f.waterProvider}` : ""}
+      </p>
+      {f.countyNote && <CountyNote text={f.countyNote} />}
+    </div>
+  );
+}
+
+// Reminder shown whenever a county is selected: sites with a blank County field
+// are left out of county reporting.
+function CountyNote({ text }: { text: string }) {
+  return (
+    <p
+      role="note"
+      className="rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-900"
+    >
+      <span className="font-semibold">Note: </span>
+      {text}
     </p>
   );
 }
@@ -578,8 +597,10 @@ function CityActivityResult({ report }: { report: CityActivityReport }) {
     <div className="space-y-4">
       <FilterEcho f={report.filters} />
       <p className="text-sm text-muted">
-        {report.totals.communities} communit
-        {report.totals.communities === 1 ? "y" : "ies"} ·{" "}
+        {report.groupBy === "county"
+          ? "County total"
+          : `${report.totals.communities} communit${report.totals.communities === 1 ? "y" : "ies"}`}{" "}
+        ·{" "}
         {report.totals.projects} project
         {report.totals.projects === 1 ? "" : "s"} · {report.totals.submissions}{" "}
         submission{report.totals.submissions === 1 ? "" : "s"}
@@ -623,7 +644,9 @@ function QuarterlyResult({ report }: { report: QuarterlyReport }) {
           <table className="w-full text-sm">
             <thead>
               <tr className="text-left text-xs text-muted-2">
-                <th className="py-1">Community</th>
+                <th className="py-1">
+                  {report.groupBy === "county" ? "County" : "Community"}
+                </th>
                 <th className="py-1 text-right">Submissions</th>
                 <th className="py-1 text-right">Projects</th>
                 <th className="py-1 text-right">Active</th>

@@ -10,7 +10,20 @@ import { describeLocation } from "@/lib/location/normalize";
 export const COUNTY_LABELS: Record<string, string> = {
   HAYS: "Hays County",
   CALDWELL: "Caldwell County",
+  TRAVIS: "Travis County",
 };
+
+// Shown on every county-filtered report (screen, PDF and Excel), because a site
+// whose County field is blank silently drops out of county reporting.
+export const COUNTY_REPORT_NOTE =
+  "County reports include only sites with the County field filled in on the Sites page. Sites with a blank County field are not counted.";
+
+// A county is the primary region when it is chosen without a specific
+// community. The community-grouped reports then collapse into a single
+// county-level group instead of listing each community separately.
+function isCountyRollup(f: ReportFilters): boolean {
+  return !!f.county && !f.communityId;
+}
 
 // How to order projects within a group in the exportable reports.
 export type ReportSort = "date" | "status" | "name";
@@ -18,7 +31,7 @@ export type ReportSort = "date" | "status" | "name";
 // Filters shared by the reports. All optional; absent = no constraint.
 export interface ReportFilters {
   communityId?: string | null;
-  county?: string | null; // "HAYS" | "CALDWELL"
+  county?: string | null; // "HAYS" | "CALDWELL" | "TRAVIS"
   from?: Date | null; // inclusive lower bound on submissionDate
   to?: Date | null; // inclusive upper bound on submissionDate
   naicsCode?: string | null;
@@ -36,6 +49,9 @@ export interface ReportFilterLabels {
   stage: string;
   electricProvider?: string;
   waterProvider?: string;
+  // Reminder that blank-County sites are excluded. Set only when a county is
+  // selected.
+  countyNote?: string;
 }
 
 // Build the Prisma `where` for Submission rows that satisfy the filters.
@@ -105,6 +121,7 @@ export async function describeFilters(
     stage: f.stage ? f.stage.replace(/_/g, " ") : "All",
     electricProvider: await providerName(f.electricProviderId),
     waterProvider: await providerName(f.waterProviderId),
+    countyNote: f.county ? COUNTY_REPORT_NOTE : undefined,
   };
 }
 
@@ -183,6 +200,9 @@ export interface CityActivityCommunity {
 }
 export interface CityActivityReport {
   kind: "city-activity";
+  // "county" when a county was chosen as the primary region: `communities`
+  // then holds a single entry for the whole county.
+  groupBy: "community" | "county";
   filters: ReportFilterLabels;
   communities: CityActivityCommunity[];
   totals: { communities: number; projects: number; submissions: number };
@@ -223,7 +243,16 @@ export async function cityActivityReport(
     },
   });
 
-  // community -> project -> sites
+  const rollup = isCountyRollup(f);
+  const countyGroup = rollup
+    ? {
+        id: `county:${f.county}`,
+        order: 0,
+        name: COUNTY_LABELS[f.county!] ?? f.county!,
+      }
+    : null;
+
+  // community (or the single county group) -> project -> sites
   const communities = new Map<
     string,
     {
@@ -245,7 +274,8 @@ export async function cityActivityReport(
     }
 
     // Sites outside any city's limits have no community — bucket them together.
-    const c = s.site.community ?? { id: "__none", order: 9999, name: "Outside city limits" };
+    const c = countyGroup ??
+      s.site.community ?? { id: "__none", order: 9999, name: "Outside city limits" };
     let cEntry = communities.get(c.id);
     if (!cEntry) {
       cEntry = {
@@ -290,11 +320,17 @@ export async function cityActivityReport(
       communityName: c.name,
       projectCount: c.projects.size,
       submissionCount: c.submissionCount,
-      projects: sortProjects([...c.projects.values()], f.sort),
+      // Rows arrive in community order; in a county roll-up that order means
+      // nothing, so default to alphabetical.
+      projects: sortProjects(
+        [...c.projects.values()],
+        f.sort ?? (rollup ? "name" : null),
+      ),
     }));
 
   return {
     kind: "city-activity",
+    groupBy: rollup ? "county" : "community",
     filters: await describeFilters(f),
     communities: communityRows,
     totals: {
@@ -447,6 +483,9 @@ export interface QuarterlyRow {
 }
 export interface QuarterlyReport {
   kind: "quarterly-summary";
+  // "county" when a county was chosen as the primary region: `rows` then holds
+  // a single row for the whole county.
+  groupBy: "community" | "county";
   filters: ReportFilterLabels;
   rows: QuarterlyRow[];
   totals: Omit<QuarterlyRow, "communityId" | "communityName">;
@@ -469,6 +508,15 @@ export async function quarterlySummaryReport(
     },
   });
 
+  const rollup = isCountyRollup(f);
+  const countyGroup = rollup
+    ? {
+        id: `county:${f.county}`,
+        order: 0,
+        name: COUNTY_LABELS[f.county!] ?? f.county!,
+      }
+    : null;
+
   const map = new Map<
     string,
     {
@@ -484,7 +532,8 @@ export async function quarterlySummaryReport(
 
   for (const s of submissions) {
     // Sites outside any city's limits have no community — bucket them together.
-    const c = s.site.community ?? { id: "__none", order: 9999, name: "Outside city limits" };
+    const c = countyGroup ??
+      s.site.community ?? { id: "__none", order: 9999, name: "Outside city limits" };
     let entry = map.get(c.id);
     if (!entry) {
       entry = {
@@ -530,6 +579,7 @@ export async function quarterlySummaryReport(
 
   return {
     kind: "quarterly-summary",
+    groupBy: rollup ? "county" : "community",
     filters: await describeFilters(f),
     rows,
     totals,
@@ -637,7 +687,7 @@ export function parseFilters(params: URLSearchParams): ReportFilters {
   const communityId = params.get("communityId");
   const countyRaw = params.get("county");
   const county =
-    countyRaw && (countyRaw === "HAYS" || countyRaw === "CALDWELL")
+    countyRaw && countyRaw in COUNTY_LABELS
       ? countyRaw
       : null;
   const naicsCode = params.get("naics");

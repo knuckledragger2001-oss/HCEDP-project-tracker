@@ -74,6 +74,9 @@ function header(title: string, filters: ReportFilterLabels): Content[] {
         { text: `Stage: ${filters.stage}` },
       ],
     },
+    ...(filters.countyNote
+      ? [{ text: `Note: ${filters.countyNote}`, style: "note" } as Content]
+      : []),
     {
       canvas: [
         { type: "line", x1: 0, y1: 4, x2: 515, y2: 4, lineWidth: 1, lineColor: BRAND },
@@ -104,6 +107,12 @@ const styles: StyleDictionary = {
   th: { bold: true, fontSize: 8, color: "#444", fillColor: "#f3f4f6" },
   td: { fontSize: 8 },
   empty: { fontSize: 9, italics: true, color: "#888" },
+  note: {
+    fontSize: 8,
+    italics: true,
+    color: "#7a4b00",
+    margin: [0, 2, 0, 2] as [number, number, number, number],
+  },
 };
 
 // NAICS as "code — official description". Never the free-text industry blurb,
@@ -360,7 +369,10 @@ export async function quarterlyPdf(report: QuarterlyReport): Promise<Buffer> {
 
   const body: TableCell[][] = [
     [
-      { text: "Community", style: "th" },
+      {
+        text: report.groupBy === "county" ? "County" : "Community",
+        style: "th",
+      },
       { text: "Submissions", style: "th", alignment: "right" },
       { text: "Projects", style: "th", alignment: "right" },
       { text: "Active", style: "th", alignment: "right" },

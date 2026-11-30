@@ -25,6 +25,10 @@ function writeFilterBlock(
   ws.addRow([`Period: ${filters.period}`]);
   ws.addRow([`NAICS: ${filters.naics}`]);
   ws.addRow([`Stage: ${filters.stage}`]);
+  if (filters.countyNote) {
+    const note = ws.addRow([`Note: ${filters.countyNote}`]);
+    note.font = { italic: true, color: { argb: "FF7A4B00" } };
+  }
   ws.addRow([]);
 }
 
@@ -76,7 +80,11 @@ export async function cityActivityXlsx(
 
   writeFilterBlock(ws, "City Activity Report", report.filters);
 
-  const headerRow = ws.addRow(["Community", "Project", ...PROJECT_HEADERS]);
+  const headerRow = ws.addRow([
+    report.groupBy === "county" ? "County" : "Community",
+    "Project",
+    ...PROJECT_HEADERS,
+  ]);
   styleHeader(headerRow);
 
   for (const c of report.communities) {
@@ -150,7 +158,7 @@ export async function quarterlyXlsx(report: QuarterlyReport): Promise<Buffer> {
   writeFilterBlock(ws, "Quarterly Submission Summary", report.filters);
 
   const headerRow = ws.addRow([
-    "Community",
+    report.groupBy === "county" ? "County" : "Community",
     "Submissions",
     "Projects",
     "Active",

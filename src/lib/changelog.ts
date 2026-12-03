@@ -34,6 +34,29 @@ export interface ChangelogEntry {
 // Newest entry first. Add new releases at the top.
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "2026.11.30-2",
+    date: "2026-11-30",
+    title: "Find and merge duplicate sites",
+    items: [
+      {
+        tag: "new",
+        text: "The Sites page now flags sites that are likely duplicates, such as the same site entered under slightly different names. Click the warning to see each set of possible matches side by side.",
+      },
+      {
+        tag: "new",
+        text: "For each set, merge the sites into one record or mark them as not duplicates. The most complete record is picked to keep by default, and you can choose a different one. Merging moves every project submission and site visit to the kept record and fills in its blank fields from the others.",
+      },
+      {
+        tag: "new",
+        text: "Dismissing the duplicates warning hides it until a new likely duplicate is found.",
+      },
+      {
+        tag: "fixed",
+        text: "Merging sites now also moves site visits and a won project's chosen site, so a won project no longer drops out of reports after its site is merged.",
+      },
+    ],
+  },
+  {
     version: "2026.11.30",
     date: "2026-11-30",
     title: "County reports show one combined total",
